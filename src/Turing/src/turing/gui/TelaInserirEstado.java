@@ -4,6 +4,8 @@ import java.awt.event.KeyEvent;
 import javax.swing.JOptionPane;
 import turing.modelo.Estado;
 import turing.modelo.ConjuntoEstados;
+import turing.modelo.FuncaoTransicao;
+import turing.modelo.Transicao;
 
 /**
  * Tela para inserçao dos estados da Unidade de Controle.
@@ -66,6 +68,7 @@ public class TelaInserirEstado extends javax.swing.JDialog {
         this(parent, conjuntoEstados);
         
         this.estado = estado;
+        
         modoEdicao = true;
         
         jtaEstado.setText(estado.getRotulo());
@@ -158,10 +161,14 @@ public class TelaInserirEstado extends javax.swing.JDialog {
                 } else {
 
                     if (Estado.rotuloValido(texto)) {
+                        
                         conjuntoEstados.alterarEstado(estado, texto);
                         conjuntoEstados.setEstadoTerminal(estado, terminal);
+                        
                     } else {
+                        
                         erro = true;
+                        
                     }
 
                 }

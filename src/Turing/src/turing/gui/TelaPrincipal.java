@@ -33,6 +33,7 @@ import javax.swing.text.Document;
 import javax.swing.text.Element;
 import javax.swing.undo.UndoManager;
 import turing.arquivo.ArquivoTexto;
+import turing.config.Configuracoes;
 import turing.modelo.AlfabetoFita;
 import turing.programa.Decompilador;
 import turing.modelo.Estado;
@@ -169,6 +170,14 @@ OuvinteSimulacaoAutomatica {
         jtFitas.getTableHeader().setUI(null);
         jppAutocompletar.add(jpAutocompletar);
         jlAutocompletar.setModel(modeloLista);
+        
+        if (Configuracoes.obterModeloFita() == 1) {
+            jrbMoverFita.setSelected(true);
+        } else {
+            jrbMoverCursor.setSelected(true);
+        }
+        
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
 		
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         
@@ -339,10 +348,16 @@ OuvinteSimulacaoAutomatica {
         
         if (verificarMudancasNoTextoEProsseguir()) {
             
+            boolean copiaHouveMudancaTexto = houveMudancaTexto;
+            
+            houveMudancaTexto = false;
+            
             DialogoArquivo dialogoArquivo = new DialogoArquivo(
                 "Abrir Arquivo",
                 filtroArquivo
             );
+            
+            dialogoArquivo.setCurrentDirectory(Configuracoes.obterDiretorio());
 
             int opc = dialogoArquivo.showOpenDialog(this);
 
@@ -350,7 +365,11 @@ OuvinteSimulacaoAutomatica {
                 
                 abrirArquivo(dialogoArquivo.getSelectedFile());
 
-            } 
+            } else {
+                
+                houveMudancaTexto = copiaHouveMudancaTexto;
+                
+            }
             
         }
         
@@ -375,27 +394,29 @@ OuvinteSimulacaoAutomatica {
 
         if (verificarMudancasNoTextoEProsseguir()) {
 
-            fecharArquivo();
+            fecharArquivo(false);
 
             arquivo = new ArquivoTexto(file);
 
             try {
-
-                jtaEditor.setText(arquivo.ler());
-
-                compilarArquivo();
-
-                comprimentoTextoArquivo = jtaEditor.getText().length();
-
+                
+                Configuracoes.salvarDiretorio(file);
+                
                 houveMudancaTexto = false;
                 compilando = false;
                 emExecucao = false;
                 arquivoAberto = true;
 
-                jtaEditor.setCaretPosition(0);
-
                 jbFecharArquivo.setEnabled(true);
-                jbSalvarArquivo.setEnabled(false);               
+                jbSalvarArquivo.setEnabled(false);
+
+                jtaEditor.setText(arquivo.ler());
+                
+                compilarArquivo();
+                
+                comprimentoTextoArquivo = jtaEditor.getText().length();
+                
+                jtaEditor.setCaretPosition(0);
 
             } catch (Exception ex) {
 
@@ -513,7 +534,7 @@ OuvinteSimulacaoAutomatica {
     /**
      * Fechar o arquivo aberto no editor.
      */
-    private void fecharArquivo() {
+    private void fecharArquivo(boolean criarTemplate) {
         
         setCursor(new Cursor(Cursor.WAIT_CURSOR));
         
@@ -536,10 +557,11 @@ OuvinteSimulacaoAutomatica {
                 listarFuncaoTransicao();
                 
                 jtaEditor.setText("");
-
-                gerarCodigoPrograma();
                 
-                compilarArquivo();
+                if (criarTemplate) {
+                    gerarCodigoPrograma();                
+                    compilarArquivo();                
+                }
 
                 arquivoAberto = false;
 
@@ -566,9 +588,9 @@ OuvinteSimulacaoAutomatica {
             public void run() {
                    
                 setCursor(new Cursor(Cursor.WAIT_CURSOR));
-                
+
                 compilando = true;
-                
+
                 configurarControlesSimulador();
 
                 jtaCompilacao.setText("Compilando...");
@@ -583,15 +605,15 @@ OuvinteSimulacaoAutomatica {
                     conjuntoEstados = maquinaTuring.getConjuntoEstados();
                     funcaoTransicao = maquinaTuring.getFuncaoTransicao();
                     jspNumeroFitas.setValue(maquinaTuring.getNumeroFitas());
-                    
+
                     modeloLista.removeAllElements();
-                    
+
                     for (Estado estado : conjuntoEstados) {
                         modeloLista.addElement(estado.getRotulo());
                     }
-                    
+
                     jlAutocompletar.setModel(modeloLista);
-                    
+
                     if (maquinaTuring.getNome() != null) {
                         if (!maquinaTuring.getNome().isEmpty() && 
                         !maquinaTuring.getNome().isBlank()) {
@@ -609,7 +631,7 @@ OuvinteSimulacaoAutomatica {
                     compilacaoPendente = false;
 
                     comprimentoTextoCompilacao = jtaEditor.getText().length();
-                    
+
                     definirTituloTela();
 
                 } catch (Exception ex) {
@@ -618,18 +640,18 @@ OuvinteSimulacaoAutomatica {
                     conjuntoEstados.esvaziar();
                     funcaoTransicao.esvaziar();
                 }
-                
+
                 compilando = false;
 
                 listarConjuntoEstados();
                 listarAlfabetoFita();
                 listarFuncaoTransicao();
-                
+
                 configurarBarraFerramentasEditor();
                 configurarBarraFerramentasSimulador();
-                
+
                 jtaEditor.requestFocus();
-                
+
                 setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
                 
             }
@@ -772,6 +794,10 @@ OuvinteSimulacaoAutomatica {
                     try {
                         
                         arquivo.gravar(jtaEditor.getText());
+                        
+                        houveMudancaTexto = false;
+                        
+                        jbSalvarArquivo.setEnabled(false);
                         
                     } catch (Exception ex) {
                         
@@ -1406,6 +1432,18 @@ OuvinteSimulacaoAutomatica {
      */
     private void configurarControlesSimulador() {
         
+        jtpSimulador.getActionMap().put("executar_programa", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                executarSimulacaoAutomatica();
+            }
+        });
+        
+        jtpSimulador.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(
+            KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0),
+            "executar_programa"
+        );
+        
         configurarBarraFerramentasEditor();
         
         configurarBarraFerramentasSimulador();
@@ -1541,6 +1579,7 @@ OuvinteSimulacaoAutomatica {
                     if (!telaInserirSimbolo.isCancelado()) {
                         
                         listarAlfabetoFita();
+                        listarFuncaoTransicao();
                         gerarCodigoPrograma();
                         
                         jlAlfabeto.setSelectedIndex(indice);
@@ -1739,7 +1778,8 @@ OuvinteSimulacaoAutomatica {
 
                 if (!telaInserirEstado.isCancelado()) {
                     
-                    listarConjuntoEstados();
+                    listarConjuntoEstados();                    
+                    listarFuncaoTransicao();
                     gerarCodigoPrograma();
                     
                     jlEstados.setSelectedIndex(indice);
@@ -2406,18 +2446,28 @@ OuvinteSimulacaoAutomatica {
             jtFitas.getColumnModel().getColumn(i).setPreferredWidth(80);
             jtFitas.getColumnModel().getColumn(i).setMaxWidth(80);
         }
-        
+         
         if (jrbMoverFita.isSelected()) {
+            
+            Configuracoes.salvarModeloFita(1);
+            
             jtFitas.setAutoResizeMode(
                 javax.swing.JTable.AUTO_RESIZE_ALL_COLUMNS
             );
+            
         } else {
+            
+            Configuracoes.salvarModeloFita(2);
+            
             jtFitas.setAutoResizeMode(
                 javax.swing.JTable.AUTO_RESIZE_OFF
             );
+            
         }
         
-        gerarCodigoPrograma();
+        if (houveMudancaTexto) {
+            gerarCodigoPrograma();
+        }
         
     }
 
@@ -3264,7 +3314,7 @@ OuvinteSimulacaoAutomatica {
             jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel3Layout.createSequentialGroup()
                 .addContainerGap()
-                .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, 403, Short.MAX_VALUE)
+                .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, 404, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jPanel7, javax.swing.GroupLayout.DEFAULT_SIZE, 405, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
@@ -3478,7 +3528,7 @@ OuvinteSimulacaoAutomatica {
         jPanel2.setLayout(jPanel2Layout);
         jPanel2Layout.setHorizontalGroup(
             jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(jPanel2Layout.createSequentialGroup()
+            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel2Layout.createSequentialGroup()
                 .addGap(15, 15, 15)
                 .addComponent(jLabel4)
                 .addGap(5, 5, 5)
@@ -3489,15 +3539,15 @@ OuvinteSimulacaoAutomatica {
                 .addComponent(jtfEstadoAtual, javax.swing.GroupLayout.PREFERRED_SIZE, 120, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(10, 10, 10)
                 .addComponent(jLabel7)
-                .addGap(5, 5, 5)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jtfResultado, javax.swing.GroupLayout.PREFERRED_SIZE, 120, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                .addContainerGap())
         );
         jPanel2Layout.setVerticalGroup(
             jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel2Layout.createSequentialGroup()
-                .addContainerGap(22, Short.MAX_VALUE)
-                .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                .addGap(22, 22, 22)
+                .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                         .addComponent(jtfEstadoAtual)
                         .addComponent(jLabel4)
@@ -3876,7 +3926,7 @@ OuvinteSimulacaoAutomatica {
     }//GEN-LAST:event_jbAbrirArquivoActionPerformed
 
     private void jbFecharArquivoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jbFecharArquivoActionPerformed
-        fecharArquivo();
+        fecharArquivo(true);
     }//GEN-LAST:event_jbFecharArquivoActionPerformed
 
     private void jbCompilarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jbCompilarActionPerformed

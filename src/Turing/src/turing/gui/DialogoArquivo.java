@@ -92,7 +92,6 @@ public final class DialogoArquivo extends JFileChooser {
             acaoPadraoExecutada(e);
         });
 
-        
     }
     
     
@@ -132,7 +131,7 @@ public final class DialogoArquivo extends JFileChooser {
      * Evento disparado ao clicar em algum dos botões do diálogo (Abrir/Salvar/Cancelar).
      * @param evt evento disparado ao clicar no botão.
      */
-    private void acaoPadraoExecutada(java.awt.event.ActionEvent evt) { 
+    private void acaoPadraoExecutada(java.awt.event.ActionEvent evt) {
         
         setCursor(new Cursor(Cursor.WAIT_CURSOR));
         
